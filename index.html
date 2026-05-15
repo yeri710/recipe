@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>RECIP — 레시피 검색</title>
+<link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css" rel="stylesheet"/>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+:root{
+  --bg:#0D0D0D;
+  --bg2:#141414;
+  --bg3:#1C1C1C;
+  --surface:#232323;
+  --surface2:#2A2A2A;
+  --line:#2E2E2E;
+  --line2:#3A3A3A;
+  --text:#F0EDE8;
+  --text2:#A09890;
+  --text3:#6A6060;
+  --accent:#FF5B3A;
+  --accent2:#FF7A5E;
+  --accent-dim:rgba(255,91,58,.12);
+  --green:#3DD68C;
+  --gold:#F0B429;
+  --font:'Pretendard',-apple-system,sans-serif;
+  --r:16px;
+  --r-sm:10px;
+}
+html{scroll-behavior:smooth;}
+body{background:var(--bg);font-family:var(--font);color:var(--text);min-height:100vh;overflow-x:hidden;}
+
+#progress{position:fixed;top:0;left:0;height:2px;background:linear-gradient(90deg,var(--accent),var(--gold));z-index:999;width:0;transition:width .3s ease;box-shadow:0 0 12px var(--accent);}
+
+nav{position:sticky;top:0;z-index:100;background:rgba(13,13,13,.85);backdrop-filter:blur(20px);border-bottom:1px solid var(--line);padding:0 32px;display:flex;align-items:center;justify-content:space-between;height:60px;}
+.nav-logo{font-size:20px;font-weight:900;letter-spacing:-1px;color:var(--text);}
+.nav-logo span{color:var(--accent);}
+.nav-liked-btn{display:flex;align-items:center;gap:6px;padding:7px 14px;border-radius:999px;border:1px solid var(--line2);background:var(--surface);color:var(--text2);font-size:12px;font-weight:600;cursor:pointer;font-family:var(--font);transition:all .15s;}
+.nav-liked-btn:hover{border-color:var(--accent);color:var(--accent);}
+
+.hero{position:relative;padding:72px 32px 56px;overflow:hidden;}
+.hero-orb{position:absolute;border-radius:50%;pointer-events:none;filter:blur(80px);opacity:.18;}
+.orb1{width:400px;height:400px;background:var(--accent);top:-100px;right:-80px;}
+.orb2{width:300px;height:300px;background:var(--gold);bottom:-80px;left:-60px;}
+.hero-label{display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:var(--accent);margin-bottom:20px;opacity:0;animation:up .5s .05s ease forwards;}
+.hero-label::before{content:'';display:block;width:24px;height:1.5px;background:var(--accent);}
+.hero h1{font-size:clamp(36px,6vw,68px);font-weight:900;line-height:1.08;letter-spacing:-2px;color:var(--text);margin-bottom:16px;opacity:0;animation:up .5s .1s ease forwards;}
+.hero h1 .hi{color:var(--accent);}
+.hero-desc{font-size:15px;color:var(--text2);font-weight:400;margin-bottom:40px;max-width:480px;line-height:1.7;opacity:0;animation:up .5s .15s ease forwards;}
+
+.search-outer{max-width:640px;opacity:0;animation:up .5s .2s ease forwards;}
+.search-box{display:flex;align-items:center;background:var(--surface);border:1.5px solid var(--line2);border-radius:14px;padding:6px 6px 6px 20px;transition:border-color .2s,box-shadow .2s;}
+.search-box:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-dim);}
+.search-box input{flex:1;border:none;outline:none;background:transparent;font-family:var(--font);font-size:15px;color:var(--text);padding:10px 0;}
+.search-box input::placeholder{color:var(--text3);}
+.search-go{background:var(--accent);color:#fff;border:none;border-radius:10px;padding:11px 22px;font-family:var(--font);font-size:14px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:7px;transition:background .15s,transform .1s;white-space:nowrap;}
+.search-go:hover{background:var(--accent2);}
+.search-go:active{transform:scale(.97);}
+.quick-tags{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;opacity:0;animation:up .5s .25s ease forwards;}
+.qtag{padding:5px 13px;border-radius:999px;font-size:12px;font-weight:600;border:1px solid var(--line2);background:transparent;color:var(--text3);cursor:pointer;font-family:var(--font);transition:all .15s;}
+.qtag:hover{background:var(--accent-dim);color:var(--accent);border-color:var(--accent);}
+
+.ctrl{position:sticky;top:60px;z-index:90;background:rgba(13,13,13,.92);backdrop-filter:blur(16px);border-bottom:1px solid var(--line);padding:12px 32px;display:flex;align-items:center;gap:12px;}
+.cats{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;flex:1;}
+.cats::-webkit-scrollbar{display:none;}
+.cbt{flex-shrink:0;padding:7px 16px;border-radius:999px;font-size:13px;font-weight:600;border:1px solid var(--line2);background:transparent;color:var(--text3);cursor:pointer;font-family:var(--font);transition:all .15s;white-space:nowrap;}
+.cbt:hover{color:var(--text);border-color:var(--line2);}
+.cbt.on{background:var(--accent);color:#fff;border-color:var(--accent);}
+.sort-wrap{position:relative;flex-shrink:0;}
+.sort-wrap select{appearance:none;padding:7px 32px 7px 14px;border-radius:999px;font-size:12px;font-weight:600;border:1px solid var(--line2);background:var(--surface);color:var(--text2);cursor:pointer;font-family:var(--font);outline:none;}
+.sort-wrap::after{content:'▾';position:absolute;right:12px;top:50%;transform:translateY(-50%);font-size:10px;color:var(--text3);pointer-events:none;}
+
+.rinfo{padding:16px 32px 0;font-size:13px;color:var(--text3);}
+.rinfo strong{color:var(--accent);font-weight:700;}
+
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:1px;background:var(--line);margin-top:16px;border-top:1px solid var(--line);}
+
+.card{background:var(--bg);cursor:pointer;position:relative;overflow:hidden;opacity:0;animation:fadeIn .35s ease forwards;transition:background .2s;}
+.card:hover{background:var(--bg2);}
+.card-img{position:relative;height:200px;overflow:hidden;background:var(--bg3);}
+.card-img img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .4s ease;filter:brightness(.92);}
+.card:hover .card-img img{transform:scale(1.04);filter:brightness(1);}
+.card-fallback{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:56px;background:var(--bg3);}
+.card-like-btn{position:absolute;top:10px;right:10px;width:34px;height:34px;border-radius:50%;background:rgba(13,13,13,.7);backdrop-filter:blur(6px);border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:background .15s,transform .15s;}
+.card-like-btn:hover{transform:scale(1.12);}
+.card-like-btn.on{background:var(--accent);}
+.card-like-btn.on path{fill:#fff;stroke:#fff;}
+.card-body{padding:16px 18px 20px;}
+.card-badges{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;}
+.badge{font-size:10px;font-weight:700;padding:3px 8px;border-radius:4px;letter-spacing:.3px;}
+.badge-cat{background:var(--accent-dim);color:var(--accent);}
+.badge-cal{background:rgba(240,180,41,.1);color:var(--gold);}
+.badge-nation{background:rgba(61,214,140,.1);color:var(--green);}
+.card-title{font-size:16px;font-weight:700;color:var(--text);line-height:1.45;letter-spacing:-.3px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-bottom:10px;}
+.card-ingr-preview{font-size:12px;color:var(--text3);line-height:1.6;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+
+.more-wrap{display:flex;justify-content:center;padding:48px 32px;}
+.more-btn{padding:14px 48px;border-radius:12px;border:1px solid var(--line2);background:var(--surface);font-family:var(--font);font-size:14px;font-weight:700;color:var(--text2);cursor:pointer;display:flex;align-items:center;gap:8px;transition:all .2s;}
+.more-btn:hover{background:var(--accent);border-color:var(--accent);color:#fff;box-shadow:0 8px 32px rgba(255,91,58,.25);}
+.more-btn:disabled{opacity:.35;cursor:not-allowed;}
+
+.skel{background:var(--bg);border:none;}
+.skel-img{height:200px;background:var(--bg3);}
+.skel-body{padding:16px 18px 20px;}
+.skel-line{height:13px;border-radius:4px;margin-bottom:10px;background:linear-gradient(90deg,var(--bg3) 25%,var(--surface) 50%,var(--bg3) 75%);background-size:300% 100%;animation:shimmer 1.5s infinite;}
+.skel-line.w80{width:80%;}.skel-line.w50{width:50%;}.skel-line.w30{width:30%;}
+
+.empty{grid-column:1/-1;display:flex;flex-direction:column;align-items:center;padding:80px 20px;gap:14px;text-align:center;}
+.empty-emoji{font-size:52px;opacity:.3;}
+.empty-t{font-size:20px;font-weight:800;color:var(--text);letter-spacing:-.5px;}
+.empty-s{font-size:14px;color:var(--text3);}
+
+.overlay{position:fixed;inset:0;z-index:300;background:rgba(0,0,0,.7);backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;padding:20px;opacity:0;pointer-events:none;transition:opacity .25s;}
+.overlay.on{opacity:1;pointer-events:all;}
+.modal{background:var(--bg2);border:1px solid var(--line2);border-radius:20px;width:100%;max-width:600px;max-height:88vh;overflow-y:auto;scrollbar-width:none;transform:scale(.96) translateY(12px);transition:transform .28s cubic-bezier(.4,0,.2,1);position:relative;}
+.modal::-webkit-scrollbar{display:none;}
+.overlay.on .modal{transform:scale(1) translateY(0);}
+.m-hero{position:relative;height:260px;overflow:hidden;background:var(--bg3);border-radius:20px 20px 0 0;flex-shrink:0;}
+.m-hero img{width:100%;height:260px;object-fit:cover;display:block;filter:brightness(.85);}
+.m-hero-fallback{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:72px;}
+.m-hero-grad{position:absolute;inset:0;background:linear-gradient(to top,rgba(20,20,20,.9) 0%,transparent 55%);}
+.m-close{position:absolute;top:14px;right:14px;width:36px;height:36px;border-radius:50%;background:rgba(0,0,0,.55);backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,.1);color:var(--text);font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:background .15s;z-index:5;}
+.m-close:hover{background:var(--accent);}
+.m-title{position:absolute;bottom:16px;left:20px;right:56px;font-size:22px;font-weight:800;color:#fff;line-height:1.3;letter-spacing:-.5px;}
+.m-body{padding:20px 22px 36px;}
+.m-chips{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:22px;}
+.mc{font-size:11px;font-weight:700;padding:5px 11px;border-radius:6px;}
+.mc-r{background:var(--accent-dim);color:var(--accent);}
+.mc-g{background:rgba(61,214,140,.1);color:var(--green);}
+.mc-y{background:rgba(240,180,41,.1);color:var(--gold);}
+.mc-n{background:var(--surface);color:var(--text2);}
+.m-sec{margin-bottom:24px;}
+.m-sec-label{font-size:11px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase;color:var(--text3);margin-bottom:12px;display:flex;align-items:center;gap:8px;}
+.m-sec-label::after{content:'';flex:1;height:1px;background:var(--line);}
+.ingr-box{background:var(--bg3);border-radius:var(--r-sm);padding:14px 16px;font-size:13px;color:var(--text2);line-height:2;}
+.steps{display:flex;flex-direction:column;gap:12px;}
+.step{display:flex;gap:12px;align-items:flex-start;}
+.step-n{width:26px;height:26px;flex-shrink:0;border-radius:6px;background:var(--accent-dim);color:var(--accent);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;}
+.step-t{font-size:13px;color:var(--text2);line-height:1.8;padding-top:3px;}
+.tip-box{background:var(--bg3);border-radius:var(--r-sm);border-left:2px solid var(--gold);padding:14px 16px;font-size:13px;color:var(--text2);line-height:1.8;}
+
+.liked-panel{position:fixed;top:0;right:0;bottom:0;width:360px;background:var(--bg2);border-left:1px solid var(--line);z-index:200;transform:translateX(100%);transition:transform .3s cubic-bezier(.4,0,.2,1);display:flex;flex-direction:column;}
+.liked-panel.on{transform:translateX(0);}
+.lp-hdr{padding:20px 20px 16px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;}
+.lp-title{font-size:16px;font-weight:800;color:var(--text);}
+.lp-close{width:32px;height:32px;border-radius:50%;background:var(--surface);border:none;color:var(--text2);cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:16px;}
+.lp-list{flex:1;overflow-y:auto;padding:12px;}
+.lp-item{display:flex;gap:12px;align-items:center;padding:10px;border-radius:10px;cursor:pointer;transition:background .15s;}
+.lp-item:hover{background:var(--surface);}
+.lp-thumb{width:52px;height:52px;border-radius:8px;overflow:hidden;background:var(--bg3);flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:24px;}
+.lp-thumb img{width:100%;height:100%;object-fit:cover;}
+.lp-name{font-size:13px;font-weight:600;color:var(--text);line-height:1.4;}
+.lp-cat{font-size:11px;color:var(--text3);margin-top:2px;}
+.lp-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;gap:12px;color:var(--text3);font-size:14px;}
+
+.toast{position:fixed;bottom:28px;left:50%;transform:translateX(-50%) translateY(10px);background:var(--surface);border:1px solid var(--line2);color:var(--text);padding:11px 20px;border-radius:999px;font-size:13px;font-weight:600;white-space:nowrap;opacity:0;pointer-events:none;transition:all .2s;z-index:999;box-shadow:0 8px 32px rgba(0,0,0,.4);}
+.toast.on{opacity:1;transform:translateX(-50%) translateY(0);}
+
+@keyframes up{from{opacity:0;transform:translateY(14px);}to{opacity:1;transform:translateY(0);}}
+@keyframes fadeIn{from{opacity:0;}to{opacity:1;}}
+@keyframes shimmer{0%{background-position:300% 0;}100%{background-position:-300% 0;}}
+
+@media(max-width:768px){
+  nav{padding:0 16px;}
+  .hero{padding:48px 16px 40px;}
+  .ctrl{padding:10px 16px;}
+  .rinfo{padding:12px 16px 0;}
+  .grid{grid-template-columns:repeat(auto-fill,minmax(160px,1fr));}
+  .card-img{height:140px;}
+  .card-body{padding:12px 14px 16px;}
+  .more-wrap{padding:32px 16px;}
+  .liked-panel{width:100%;}
+}
+</style>
+</head>
+<body>
+
+<div id="progress"></div>
+
+<nav>
+  <div class="nav-logo">RECIP<span>.</span></div>
+  <button class="nav-liked-btn" onclick="toggleLikedPanel()">
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+    찜한 레시피 <span id="liked-count">0</span>
+  </button>
+</nav>
+
+<section class="hero">
+  <div class="hero-orb orb1"></div>
+  <div class="hero-orb orb2"></div>
+  <div class="hero-label">국가 식품 레시피 DB</div>
+  <h1>오늘 <span class="hi">뭐</span><br>먹을까요?</h1>
+  <p class="hero-desc">식품안전나라의 레시피 데이터로<br>원하는 요리를 바로 찾아보세요.</p>
+  <div class="search-outer">
+    <div class="search-box">
+      <input id="q" type="text" placeholder="요리 이름이나 재료를 입력하세요…" autocomplete="off"/>
+      <button class="search-go" onclick="doSearch()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        검색
+      </button>
+    </div>
+    <div class="quick-tags">
+      <button class="qtag" onclick="qs('된장')">된장</button>
+      <button class="qtag" onclick="qs('김치')">김치</button>
+      <button class="qtag" onclick="qs('두부')">두부</button>
+      <button class="qtag" onclick="qs('소고기')">소고기</button>
+      <button class="qtag" onclick="qs('닭')">닭요리</button>
+      <button class="qtag" onclick="qs('계란')">계란</button>
+      <button class="qtag" onclick="qs('찌개')">찌개</button>
+      <button class="qtag" onclick="qs('볶음')">볶음</button>
+      <button class="qtag" onclick="qs('국수')">국수</button>
+    </div>
+  </div>
+</section>
+
+<div class="ctrl">
+  <div class="cats" id="cats">
+    <button class="cbt on" onclick="setCat('전체',this)">전체</button>
+    <button class="cbt" onclick="setCat('국&찌개',this)">국·찌개</button>
+    <button class="cbt" onclick="setCat('반찬',this)">반찬</button>
+    <button class="cbt" onclick="setCat('메인요리',this)">메인요리</button>
+    <button class="cbt" onclick="setCat('밥&죽&떡',this)">밥·죽·떡</button>
+    <button class="cbt" onclick="setCat('면&분식',this)">면·분식</button>
+    <button class="cbt" onclick="setCat('간식&후식',this)">간식·후식</button>
+  </div>
+  <div class="sort-wrap">
+    <select id="srt" onchange="doSort()">
+      <option value="default">기본순</option>
+      <option value="name">이름순</option>
+      <option value="cal_asc">칼로리 ↑</option>
+      <option value="cal_desc">칼로리 ↓</option>
+    </select>
+  </div>
+</div>
+
+<div class="rinfo" id="rinfo"></div>
+<div class="grid" id="grid"></div>
+<div class="more-wrap" id="more-wrap" style="display:none;">
+  <button class="more-btn" id="more-btn" onclick="loadMore()">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 .49-4.5"/></svg>
+    더 불러오기
+  </button>
+</div>
+
+<div class="overlay" id="overlay" onclick="tryClose(event)">
+  <div class="modal" id="modal">
+    <div class="m-hero">
+      <div class="m-hero-fallback" id="mf"></div>
+      <img id="mi" style="display:none;" alt=""/>
+      <div class="m-hero-grad"></div>
+      <button class="m-close" onclick="closeModal()">✕</button>
+      <div class="m-title" id="mt"></div>
+    </div>
+    <div class="m-body">
+      <div class="m-chips" id="mc"></div>
+      <div class="m-sec"><div class="m-sec-label">재료</div><div class="ingr-box" id="mi2"></div></div>
+      <div class="m-sec"><div class="m-sec-label">조리 순서</div><div class="steps" id="ms"></div></div>
+      <div id="mtw" style="display:none;" class="m-sec"><div class="m-sec-label">요리 팁</div><div class="tip-box" id="mtt"></div></div>
+    </div>
+  </div>
+</div>
+
+<div class="liked-panel" id="liked-panel">
+  <div class="lp-hdr">
+    <div class="lp-title">찜한 레시피</div>
+    <button class="lp-close" onclick="toggleLikedPanel()">✕</button>
+  </div>
+  <div class="lp-list" id="lp-list"></div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const KEY='c92cf8320451450cab6c';
+const BASE=`https://openapi.foodsafetykorea.go.kr/api/${KEY}/COOKRCP01/json`;
+const PER=24;
+let all=[],filtered=[],shown=0;
+let curCat='전체',curSort='default',curQ='';
+let liked=new Set();
+
+function mapCat(p){
+  if(!p)return'메인요리';
+  if(/국|찌개|탕|전골/.test(p))return'국&찌개';
+  if(/죽|밥|떡/.test(p))return'밥&죽&떡';
+  if(/반찬|나물|무침|조림|볶음/.test(p))return'반찬';
+  if(/면|분식|만두/.test(p))return'면&분식';
+  if(/후식|간식|디저트|음청/.test(p))return'간식&후식';
+  return'메인요리';
+}
+function catEmoji(c){return{'국&찌개':'🍲','반찬':'🥗','메인요리':'🍖','면&분식':'🍜','간식&후식':'🍡','밥&죽&떡':'🍚'}[c]||'🍽️';}
+function parse(r,i){
+  const steps=[];
+  for(let n=1;n<=20;n++){
+    const k=`MANUAL0${String(n).padStart(2,'0')}`;
+    if(r[k]&&r[k].trim())steps.push(r[k].trim());
+    else if(n>2)break;
+  }
+  return{
+    id:r.RCP_SEQ||String(i),
+    title:(r.RCP_NM||'레시피').trim(),
+    cat:mapCat(r.RCP_PAT2),
+    pat2:(r.RCP_PAT2||'').trim(),
+    img:(r.ATT_FILE_NO_MAIN||'').trim(),
+    ingr:(r.RCP_PARTS_DTLS||'재료 정보 없음').replace(/\r?\n/g,', ').replace(/,\s*,/g,',').trim(),
+    steps,
+    tip:(r.RCP_NA_TIP||'').trim(),
+    cal:parseFloat(r.INFO_ENG||0)||0,
+    nation:(r.RCP_NATION_NM||'').trim(),
+  };
+}
+
+async function fetchAPI(start){
+  const url=curQ?`${BASE}/${start}/${start+49}/RCP_NM=${encodeURIComponent(curQ)}`:`${BASE}/${start}/${start+49}`;
+  const res=await fetch(url);
+  const j=await res.json();
+  const R=j?.COOKRCP01;
+  if(!R||R.RESULT?.CODE==='INFO-200')return{rows:[],total:0};
+  return{rows:(R.row||[]).map((r,i)=>parse(r,start+i)),total:parseInt(R.total_count||0)};
+}
+
+async function init(){
+  setBar(20);showSkel(PER);
+  try{
+    const{rows,total}=await fetchAPI(1);
+    all=rows;setBar(100);applyAll();
+    if(total)toast(`총 ${total}개의 레시피`);
+  }catch(e){showEmpty('연결에 실패했어요','잠시 후 새로고침 해보세요');setBar(100);}
+}
+
+async function doSearch(){
+  curQ=document.getElementById('q').value.trim();
+  curCat='전체';shown=0;all=[];
+  document.querySelectorAll('.cbt').forEach(b=>b.classList.remove('on'));
+  document.querySelector('.cbt').classList.add('on');
+  setBar(15);showSkel(PER);
+  try{
+    const{rows,total}=await fetchAPI(1);
+    all=rows;setBar(100);applyAll();
+    if(curQ)toast(`"${curQ}" — ${total}개`);
+  }catch(e){showEmpty('검색 오류','잠시 후 다시 시도해보세요');}
+}
+function qs(kw){document.getElementById('q').value=kw;doSearch();}
+document.getElementById('q').addEventListener('keydown',e=>{if(e.key==='Enter')doSearch();});
+
+function setCat(c,btn){curCat=c;shown=0;document.querySelectorAll('.cbt').forEach(b=>b.classList.remove('on'));btn.classList.add('on');applyAll();}
+function doSort(){curSort=document.getElementById('srt').value;shown=0;applyAll();}
+
+function applyAll(){
+  let d=[...all];
+  if(curCat!=='전체')d=d.filter(x=>x.cat===curCat);
+  if(curSort==='name')d.sort((a,b)=>a.title.localeCompare(b.title,'ko'));
+  if(curSort==='cal_asc')d.sort((a,b)=>a.cal-b.cal);
+  if(curSort==='cal_desc')d.sort((a,b)=>b.cal-a.cal);
+  filtered=d;
+  const ri=document.getElementById('rinfo');
+  ri.innerHTML=filtered.length?`총 <strong>${filtered.length}개</strong>${curQ?` — "<strong>${curQ}</strong>"`:''}`:'';
+  render(true);
+}
+
+function render(reset){
+  const g=document.getElementById('grid');
+  if(reset){g.innerHTML='';shown=0;}
+  const chunk=filtered.slice(shown,shown+PER);
+  if(reset&&!chunk.length){showEmpty(curQ?`"${curQ}" 결과 없음`:'레시피 없음','다른 키워드를 시도해보세요');document.getElementById('more-wrap').style.display='none';return;}
+  chunk.forEach((d,i)=>g.appendChild(makeCard(d,i)));
+  shown+=chunk.length;
+  document.getElementById('more-wrap').style.display=shown<filtered.length?'flex':'none';
+}
+function loadMore(){render(false);}
+
+function makeCard(d,ani){
+  const el=document.createElement('div');
+  el.className='card';el.style.animationDelay=`${ani*25}ms`;
+  const on=liked.has(d.id);
+  const hasImg=d.img&&d.img.trim();
+  el.innerHTML=`
+    <div class="card-img">
+      ${hasImg?`<img src="${d.img}" alt="${d.title}" loading="lazy" onerror="this.style.display='none';this.parentElement.querySelector('.card-fallback').style.display='flex';" />`:''}
+      <div class="card-fallback" style="${hasImg?'display:none':''}"><span style="font-size:48px;">${catEmoji(d.cat)}</span></div>
+      <button class="card-like-btn ${on?'on':''}" onclick="event.stopPropagation();toggleLike(this,'${d.id}')">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="${on?'currentColor':'none'}" stroke="${on?'currentColor':'var(--text2)'}" stroke-width="2">
+          <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
+        </svg>
+      </button>
+    </div>
+    <div class="card-body">
+      <div class="card-badges">
+        <span class="badge badge-cat">${d.cat}</span>
+        ${d.cal?`<span class="badge badge-cal">${Math.round(d.cal)}kcal</span>`:''}
+        ${d.nation?`<span class="badge badge-nation">${d.nation}</span>`:''}
+      </div>
+      <div class="card-title">${d.title}</div>
+      <div class="card-ingr-preview">${d.ingr}</div>
+    </div>`;
+  el.addEventListener('click',()=>openModal(d));
+  return el;
+}
+
+function toggleLike(btn,id){
+  const on=liked.has(id);
+  if(on){liked.delete(id);toast('찜 해제');}else{liked.add(id);toast('찜 목록에 추가했어요 ♥');}
+  btn.classList.toggle('on',!on);
+  const svg=btn.querySelector('svg');
+  svg.setAttribute('fill',!on?'currentColor':'none');
+  svg.setAttribute('stroke',!on?'currentColor':'var(--text2)');
+  document.getElementById('liked-count').textContent=liked.size;
+  if(document.getElementById('liked-panel').classList.contains('on'))renderLP();
+}
+
+function toggleLikedPanel(){document.getElementById('liked-panel').classList.toggle('on');renderLP();}
+function renderLP(){
+  const list=document.getElementById('lp-list');
+  const items=all.filter(d=>liked.has(d.id));
+  if(!items.length){list.innerHTML=`<div class="lp-empty"><span style="font-size:36px;opacity:.3;">🍽️</span><span>찜한 레시피가 없어요</span></div>`;return;}
+  list.innerHTML=items.map(d=>`
+    <div class="lp-item" onclick="openModal(${JSON.stringify(d).replace(/"/g,'&quot;')})">
+      <div class="lp-thumb">${d.img?`<img src="${d.img}" alt="" onerror="this.style.display='none';">`:`<span>${catEmoji(d.cat)}</span>`}</div>
+      <div><div class="lp-name">${d.title}</div><div class="lp-cat">${d.cat}${d.cal?` · ${Math.round(d.cal)}kcal`:''}</div></div>
+    </div>`).join('');
+}
+
+function openModal(d){
+  const img=document.getElementById('mi'),fb=document.getElementById('mf');
+  if(d.img){img.src=d.img;img.style.display='block';fb.style.display='none';img.onerror=()=>{img.style.display='none';fb.style.display='flex';fb.textContent=catEmoji(d.cat);};}
+  else{img.style.display='none';fb.style.display='flex';fb.textContent=catEmoji(d.cat);}
+  document.getElementById('mt').textContent=d.title;
+  document.getElementById('mc').innerHTML=`
+    <span class="mc mc-r">${d.cat}</span>
+    ${d.pat2&&d.pat2!==d.cat?`<span class="mc mc-n">${d.pat2}</span>`:''}
+    ${d.cal?`<span class="mc mc-y">🔥 ${Math.round(d.cal)}kcal</span>`:''}
+    ${d.nation?`<span class="mc mc-g">🌏 ${d.nation}</span>`:''}`;
+  document.getElementById('mi2').innerHTML=d.ingr.replace(/,\s*/g,'<br>');
+  document.getElementById('ms').innerHTML=d.steps.length
+    ?d.steps.map((s,i)=>`<div class="step"><div class="step-n">${i+1}</div><div class="step-t">${s}</div></div>`).join('')
+    :`<div class="step-t" style="color:var(--text3);">조리 순서 정보가 없어요.</div>`;
+  const tw=document.getElementById('mtw');
+  if(d.tip){document.getElementById('mtt').textContent=d.tip;tw.style.display='block';}
+  else tw.style.display='none';
+  document.getElementById('modal').scrollTop=0;
+  document.getElementById('overlay').classList.add('on');
+  document.body.style.overflow='hidden';
+}
+function closeModal(){document.getElementById('overlay').classList.remove('on');document.body.style.overflow='';}
+function tryClose(e){if(e.target===document.getElementById('overlay'))closeModal();}
+
+function showSkel(n){
+  document.getElementById('grid').innerHTML=Array(n).fill(0).map(()=>`
+    <div class="skel"><div class="skel-img"></div><div class="skel-body"><div class="skel-line w30"></div><div class="skel-line w80"></div><div class="skel-line w50"></div></div></div>`).join('');
+  document.getElementById('rinfo').innerHTML='';
+  document.getElementById('more-wrap').style.display='none';
+}
+function showEmpty(t,s){
+  document.getElementById('grid').innerHTML=`<div class="empty"><div class="empty-emoji">🍽️</div><div class="empty-t">${t}</div><div class="empty-s">${s}</div></div>`;
+}
+
+function setBar(p){
+  const b=document.getElementById('progress');
+  if(p>=100){b.style.width='100%';setTimeout(()=>{b.style.opacity='0';setTimeout(()=>{b.style.width='0';b.style.opacity='1';},400);},300);}
+  else{b.style.width=p+'%';}
+}
+
+let _tt;
+function toast(msg){
+  const t=document.getElementById('toast');
+  t.textContent=msg;t.classList.add('on');
+  clearTimeout(_tt);_tt=setTimeout(()=>t.classList.remove('on'),2000);
+}
+
+init();
+</script>
+</body>
+</html>
