@@ -116,6 +116,10 @@ nav{position:sticky;top:0;z-index:100;background:rgba(13,13,13,.88);backdrop-fil
 .m-hero-grad{position:absolute;inset:0;background:linear-gradient(to top,rgba(20,20,20,.95) 0%,transparent 55%);}
 .m-close{position:absolute;top:14px;right:14px;width:36px;height:36px;border-radius:50%;background:rgba(0,0,0,.6);backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,.1);color:var(--text);font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:background .15s;z-index:5;}
 .m-close:hover{background:var(--accent);}
+.m-like-btn{position:absolute;top:14px;right:58px;width:36px;height:36px;border-radius:50%;background:rgba(0,0,0,.6);backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,.1);color:var(--text2);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .15s;z-index:5;}
+.m-like-btn:hover{transform:scale(1.1);}
+.m-like-btn.on{background:var(--accent);border-color:var(--accent);color:#fff;}
+.m-like-btn.on path{fill:#fff;stroke:#fff;}
 .m-title{position:absolute;bottom:16px;left:20px;right:56px;font-size:24px;font-weight:800;color:#fff;line-height:1.3;letter-spacing:-.5px;}
 
 .m-body{padding:22px 24px 40px;}
@@ -140,11 +144,6 @@ nav{position:sticky;top:0;z-index:100;background:rgba(13,13,13,.88);backdrop-fil
 .nut-val{font-size:18px;font-weight:800;color:var(--text);letter-spacing:-.5px;}
 .nut-val span{font-size:11px;font-weight:500;color:var(--text3);}
 .nut-label{font-size:10px;color:var(--text3);margin-top:4px;font-weight:600;}
-.nut-card.cal .nut-val{color:var(--accent);}
-.nut-card.car .nut-val{color:var(--gold);}
-.nut-card.pro .nut-val{color:var(--green);}
-.nut-card.fat .nut-val{color:var(--blue);}
-.nut-card.na .nut-val{color:#C084FC;}
 
 /* 재료 */
 .ingr-box{background:var(--bg3);border-radius:var(--r-sm);padding:16px 18px;font-size:13px;color:var(--text2);line-height:2.1;}
@@ -278,6 +277,7 @@ nav{position:sticky;top:0;z-index:100;background:rgba(13,13,13,.88);backdrop-fil
       <img id="mimg" style="display:none;" alt=""/>
       <div class="m-hero-grad"></div>
       <button class="m-close" onclick="closeModal()">✕</button>
+      <button class="m-like-btn" id="m-like-btn" onclick="toggleModalLike()"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg></button>
       <div class="m-title" id="mtitle"></div>
     </div>
     <div class="m-body">
@@ -328,6 +328,7 @@ const BASE=`https://openapi.foodsafetykorea.go.kr/api/${KEY}/COOKRCP01/json`;
 const PER=24;
 let all=[],filtered=[],shown=0;
 let curCat='전체',curSort='default',curQ='';
+let curModalId=null;
 let liked=new Set();
 
 // ── 카테고리 매핑 ──
@@ -545,10 +546,31 @@ function openModal(d){
   else tipSec.style.display='none';
 
   document.getElementById('modal').scrollTop=0;
+  // 찜 버튼 상태 반영
+  curModalId=d.id;
+  const mlb=document.getElementById("m-like-btn");
+  const isOn=liked.has(d.id);
+  mlb.classList.toggle("on",isOn);
+  const msvg=mlb.querySelector("svg");
+  msvg.setAttribute("fill",isOn?"currentColor":"none");
+  msvg.setAttribute("stroke","currentColor");
   document.getElementById('overlay').classList.add('on');
   document.body.style.overflow='hidden';
 }
 function closeModal(){document.getElementById('overlay').classList.remove('on');document.body.style.overflow='';}
+function toggleModalLike(){
+  if(!curModalId)return;
+  const on=liked.has(curModalId);
+  if(on){liked.delete(curModalId);toast('찜 해제');}else{liked.add(curModalId);toast('찜 목록에 추가했어요 u2665');}
+  const btn=document.getElementById('m-like-btn');
+  btn.classList.toggle('on',!on);
+  const svg=btn.querySelector('svg');
+  svg.setAttribute('fill',!on?'currentColor':'none');
+  document.getElementById('liked-count').textContent=liked.size;
+  // 카드 하트도 동기화
+  document.querySelectorAll('.card-like-btn').forEach(b=>{if(b.dataset&&b.getAttribute('onclick')&&b.getAttribute('onclick').includes(curModalId)){b.classList.toggle('on',!on);b.querySelector('svg').setAttribute('fill',!on?'currentColor':'none');}});
+  if(document.getElementById('lp').classList.contains('on'))renderLP();
+}
 function tryClose(e){if(e.target===document.getElementById('overlay'))closeModal();}
 
 // ── 스켈레톤 ──
