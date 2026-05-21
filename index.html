@@ -183,6 +183,7 @@ nav{position:sticky;top:0;z-index:100;background:rgba(13,13,13,.88);backdrop-fil
 
 @keyframes up{from{opacity:0;transform:translateY(14px);}to{opacity:1;transform:translateY(0);}}
 @keyframes fadeIn{from{opacity:0;}to{opacity:1;}}
+@keyframes spin{from{transform:rotate(0deg);}to{transform:rotate(360deg);}}
 @keyframes shimmer{0%{background-position:300% 0;}100%{background-position:-300% 0;}}
 
 @media(max-width:768px){
@@ -326,7 +327,9 @@ nav{position:sticky;top:0;z-index:100;background:rgba(13,13,13,.88);backdrop-fil
 const KEY='c92cf8320451450cab6c';
 const BASE=`https://openapi.foodsafetykorea.go.kr/api/${KEY}/COOKRCP01/json`;
 const PER=24;
+const API_BATCH=50;
 let all=[],filtered=[],shown=0;
+let totalCount=0,apiNext=1,apiFetching=false;
 let curCat='전체',curSort='default',curQ='';
 let curModalId=null;
 let liked=new Set();
@@ -389,6 +392,7 @@ async function init(){
   setBar(20);showSkel(PER);
   try{
     const{rows,total}=await fetchAPI(1);
+    totalCount=total;apiNext=API_BATCH+1;
     all=rows;setBar(100);applyAll();
     if(total)toast(`총 ${total}개의 레시피`);
   }catch(e){showEmpty('연결에 실패했어요','잠시 후 새로고침 해보세요');setBar(100);}
@@ -397,12 +401,13 @@ async function init(){
 // ── 검색 ──
 async function doSearch(){
   curQ=document.getElementById('q').value.trim();
-  curCat='전체';shown=0;all=[];
+  curCat='전체';shown=0;all=[];totalCount=0;apiNext=1;
   document.querySelectorAll('.cbt').forEach(b=>b.classList.remove('on'));
   document.querySelector('.cbt').classList.add('on');
   setBar(15);showSkel(PER);
   try{
     const{rows,total}=await fetchAPI(1);
+    totalCount=total;apiNext=API_BATCH+1;
     all=rows;setBar(100);applyAll();
     if(curQ)toast(`"${curQ}" — ${total}개`);
   }catch(e){showEmpty('검색 오류','잠시 후 다시 시도해보세요');}
@@ -433,9 +438,29 @@ function render(reset){
   if(reset&&!chunk.length){showEmpty(curQ?`"${curQ}" 결과 없음`:'레시피 없음','다른 키워드를 시도해보세요');document.getElementById('more-wrap').style.display='none';return;}
   chunk.forEach((d,i)=>g.appendChild(makeCard(d,i)));
   shown+=chunk.length;
-  document.getElementById('more-wrap').style.display=shown<filtered.length?'flex':'none';
+  // 화면에 더 볼 게 있거나 API에서 더 가져올 게 있으면 버튼 표시
+  const hasMore = shown<filtered.length || apiNext<=totalCount;
+  document.getElementById('more-wrap').style.display=hasMore?'flex':'none';
 }
-function loadMore(){render(false);}
+async function loadMore(){
+  // 화면에 더 보여줄 게 있으면 먼저 보여줌
+  if(shown < filtered.length){ render(false); return; }
+  // API에서 다음 배치 가져오기
+  if(apiFetching || apiNext > totalCount) return;
+  apiFetching=true;
+  const btn=document.getElementById('more-wrap');
+  btn.innerHTML='<div style="color:var(--text3);font-size:13px;display:flex;align-items:center;gap:8px;padding:14px;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="animation:spin 1s linear infinite"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>불러오는 중...</div>';
+  try{
+    const{rows}=await fetchAPI(apiNext);
+    apiNext+=API_BATCH;
+    all=[...all,...rows];
+    applyAll();
+  }catch(e){ toast('불러오기 실패, 다시 시도해주세요'); }
+  finally{
+    apiFetching=false;
+    btn.innerHTML='<button class="more-btn" onclick="loadMore()"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 .49-4.5"/></svg>더 불러오기</button>';
+  }
+}
 
 function makeCard(d,ani){
   const el=document.createElement('div');
